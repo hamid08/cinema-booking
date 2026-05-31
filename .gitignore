@@ -1,0 +1,47 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Compiled binaries specific to Go
+/main       # if your main package compiles to 'main' (common)
+/myapp      # rename as needed
+
+# Dependency directories (if using vendor/)
+vendor/
+
+# Go workspace files
+go.work
+go.work.sum
+
+# IDE / editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Coverage files
+*.cover
+*.cov
+coverage.out
+coverage.html
+
+# Profiling data
+*.prof
+*.cpu
+*.mem
+
+# Build artifacts
+/dist/
+/bin/
+/build/
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
