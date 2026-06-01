@@ -145,6 +145,10 @@ func (s *RedisStore) getSession(ctx context.Context, sessionID string, userID st
 		return Booking{}, "", err
 	}
 
+	if userID != "" {
+
+	}
+
 	session, err := parseSession(val)
 	if err != nil {
 		return Booking{}, "", err

@@ -14,7 +14,8 @@ func main() {
 	mux.Handle("GET /", http.FileServer(http.Dir("static")))
 
 	// store := booking.NewRedisStore(redis.NewClient())
-	store := booking.NewMemoryStore()
+	// store := booking.NewMemoryStore()
+	store := booking.NewConcurentStore()
 	svc := booking.NewService(store)
 
 	bookingHandler := booking.NewHandler(svc)
