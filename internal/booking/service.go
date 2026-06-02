@@ -25,3 +25,7 @@ func (s *Service) ConfirmSeat(ctx context.Context, sessionID string, userID stri
 func (s *Service) ReleaseSeat(ctx context.Context, sessionID string, userID string) error {
 	return s.store.Release(ctx, sessionID, userID)
 }
+
+func (s *Service) GetSession(ctx context.Context, sessionID string, userID string) (Booking, string, error) {
+	return s.store.getSession(ctx, sessionID, userID)
+}

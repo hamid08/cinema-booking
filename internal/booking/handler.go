@@ -2,6 +2,7 @@ package booking
 
 import (
 	"cinema-booking/internal/utils"
+	"cinema-booking/internal/websocket"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -10,14 +11,29 @@ import (
 
 type handler struct {
 	svc *Service
+	hub *websocket.Hub
 }
 
-func NewHandler(svc *Service) *handler {
-	return &handler{svc}
+func NewHandler(svc *Service, hub *websocket.Hub) *handler {
+	return &handler{svc, hub}
 }
 
 type holdSeatRequest struct {
 	UserID string `json:"user_id"`
+}
+
+func (h *handler) broadcastSeats(movieID string) {
+	bookings := h.svc.ListBookings(movieID)
+	seats := make([]seatInfo, 0, len(bookings))
+	for _, b := range bookings {
+		seats = append(seats, seatInfo{
+			SeatID:    b.SeatID,
+			UserID:    b.UserID,
+			Booked:    b.Status != "waiting",
+			Confirmed: b.Status == "confirmed",
+		})
+	}
+	h.hub.BroadcastSeats(movieID, seats)
 }
 
 func (h *handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
@@ -27,6 +43,7 @@ func (h *handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
 	var req holdSeatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Println(err)
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "invalid request"})
 		return
 	}
 
@@ -39,15 +56,14 @@ func (h *handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	session, err := h.svc.Book(data)
-
 	if err != nil {
 		log.Println(err)
-
-		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{
-			Message: err.Error(),
-		})
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: err.Error()})
 		return
 	}
+
+	// پخش بروزرسانی به همه کاربرانی که این فیلم را تماشا می‌کنند
+	h.broadcastSeats(movieID)
 
 	type holdResponse struct {
 		SessionID string `json:"session_id"`
@@ -98,17 +114,22 @@ func (h *handler) ConfirmSession(w http.ResponseWriter, r *http.Request) {
 
 	var req holdSeatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "invalid request"})
 		return
 	}
-
 	if req.UserID == "" {
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "user_id required"})
 		return
 	}
 
 	session, err := h.svc.ConfirmSeat(r.Context(), sessionID, req.UserID)
 	if err != nil {
+		utils.WriteJSON(w, http.StatusConflict, errorResponse{Message: err.Error()})
 		return
 	}
+
+	// پخش بروزرسانی برای فیلم مربوطه
+	h.broadcastSeats(session.MovieID)
 
 	utils.WriteJSON(w, http.StatusOK, sessionResponse{
 		SessionID: session.ID,
@@ -134,17 +155,30 @@ func (h *handler) ReleaseSession(w http.ResponseWriter, r *http.Request) {
 	var req holdSeatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Println(err)
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "invalid request"})
 		return
 	}
 	if req.UserID == "" {
+		utils.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "user_id required"})
 		return
 	}
 
-	err := h.svc.ReleaseSeat(r.Context(), sessionID, req.UserID)
+	session, _, err := h.svc.GetSession(r.Context(), sessionID, req.UserID) // نیاز به پیاده‌سازی این متد در سرویس
 	if err != nil {
 		log.Println(err)
+		utils.WriteJSON(w, http.StatusNotFound, errorResponse{Message: "session not found"})
 		return
 	}
+
+	err2 := h.svc.ReleaseSeat(r.Context(), sessionID, req.UserID)
+	if err2 != nil {
+		log.Println(err2)
+		utils.WriteJSON(w, http.StatusConflict, errorResponse{Message: err2.Error()})
+		return
+	}
+
+	// پخش بروزرسانی برای فیلم مربوطه
+	h.broadcastSeats(session.MovieID)
 
 	w.WriteHeader(http.StatusNoContent)
 }

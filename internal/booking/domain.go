@@ -26,4 +26,5 @@ type BookingStore interface {
 
 	Confirm(ctx context.Context, sessionID string, userID string) (Booking, error)
 	Release(ctx context.Context, sessionID string, userID string) error
+	getSession(ctx context.Context, sessionID string, userID string) (Booking, string, error)
 }
