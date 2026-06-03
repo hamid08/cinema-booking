@@ -11,6 +11,7 @@ import (
 	internal_ws "cinema-booking/internal/websocket"
 
 	"github.com/gorilla/websocket"
+	"github.com/joho/godotenv"
 )
 
 var upgrader = websocket.Upgrader{
@@ -44,6 +45,10 @@ func serveWs(hub *internal_ws.Hub, w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+
+	if err := godotenv.Load("../.env"); err != nil {
+		log.Println("No .env file found")
+	}
 
 	hub := internal_ws.NewHub()
 	go hub.Run()
